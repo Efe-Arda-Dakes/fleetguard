@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# FleetGuard
+data/raw/*
+!data/raw/.gitkeep
+models/*.pkl
+*.db
