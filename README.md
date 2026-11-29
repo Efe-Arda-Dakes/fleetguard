@@ -146,6 +146,9 @@ Veri dosyasını `data/raw/PdM_telemetry.csv` konumuna yerleştirin. API çalı�
 python simulator/simulator.py --machines 10 --interval 1 --start 2015-06-10
 streamlit run dashboard/app.py
 pytest tests/test_priority.py
+pytest tests/test_simulator_api_integration.py
 ```
 
 Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
+
+Mevcut API iskeleti her araç için geçici olarak yeşil durum döndürür; araç geçmişi, alarm üretimi, SQLite, model ve öncelik fonksiyonu API'ye henüz bağlanmamıştır. Panelde geçmiş grafiği ve gerçek alarm sonuçları bu entegrasyonlardan sonra görünür.
