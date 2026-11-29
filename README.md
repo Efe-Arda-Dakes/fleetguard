@@ -127,4 +127,25 @@ Bir makinenin son 24 telemetri kaydını, POST /telemetry formatında, eskiden y
 
 ### Maliyet tablosu ve öncelik formülü
 
-(Nazlı dolduracak)
+Tutarlar veri setinden gelmez; proje için varsayımsal TL değerleridir.
+
+| Bileşen | Onarım maliyeti | Çekici maliyeti | Toplam |
+|---|---:|---:|---:|
+| comp1 | 150.000 | 30.000 | 180.000 |
+| comp2 | 75.000 | 30.000 | 105.000 |
+| comp3 | 40.000 | 30.000 | 70.000 |
+| comp4 | 8.000 | 0 | 8.000 |
+
+Arıza olasılığı `1 - P(none)`, sağlık skoru `100 × P(none)` olarak hesaplanır. Beklenen maliyet, her bileşenin olasılığı ile toplam maliyetinin çarpımlarının toplamıdır. Öncelik skoru beklenen maliyetin 180.000 TL'ye oranının 100 ile çarpılmasıyla bulunur. Arıza olasılığı en az 0,70 veya öncelik skoru en az 50 ise kırmızı; değilse olasılık en az 0,30 ise sarı; diğer durumlarda yeşildir.
+
+### Simülatör ve panel
+
+Veri dosyasını `data/raw/PdM_telemetry.csv` konumuna yerleştirin. API çalışırken repo kökünde:
+
+```bash
+python simulator/simulator.py --machines 10 --interval 1 --start 2015-06-10
+streamlit run dashboard/app.py
+pytest tests/test_priority.py
+```
+
+Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
