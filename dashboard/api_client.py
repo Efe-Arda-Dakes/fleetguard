@@ -9,9 +9,11 @@ import requests
 DEFAULT_API_BASE_URL = "http://127.0.0.1:8000"
 
 
-def _get(path: str, base_url: str, params: dict[str, Any] | None = None) -> tuple[list[dict[str, Any]], str | None]:
+def _get(path: str, base_url: str, params: dict[str, Any] | None = None, *, empty_on_404: bool = False) -> tuple[list[dict[str, Any]], str | None]:
     try:
         response = requests.get(f"{base_url.rstrip('/')}{path}", params=params, timeout=4)
+        if empty_on_404 and response.status_code == 404:
+            return [], None
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, list):
@@ -30,7 +32,7 @@ def get_alarms(limit: int = 20, base_url: str = DEFAULT_API_BASE_URL) -> tuple[l
 
 
 def get_history(machine_id: int, base_url: str = DEFAULT_API_BASE_URL) -> tuple[list[dict[str, Any]], str | None]:
-    return _get(f"/vehicles/{machine_id}/history", base_url)
+    return _get(f"/vehicles/{machine_id}/history", base_url, empty_on_404=True)
 
 
 def find_new_red_alarms(

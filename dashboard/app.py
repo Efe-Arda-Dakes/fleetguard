@@ -72,7 +72,15 @@ def render_dashboard() -> None:
         elif history:
             history_frame = pd.DataFrame(history)
             history_frame["datetime"] = pd.to_datetime(history_frame["datetime"])
-            st.line_chart(history_frame.set_index("datetime")[[name for name in SENSORS if name in history_frame.columns]])
+            history_frame = history_frame.set_index("datetime").sort_index()
+            columns = st.columns(2)
+            for index, sensor in enumerate(SENSORS):
+                with columns[index % 2]:
+                    st.caption(sensor)
+                    if sensor in history_frame.columns:
+                        st.line_chart(history_frame[[sensor]])
+                    else:
+                        st.caption("Sensör verisi yok.")
         else:
             st.caption("Bu araç için henüz geçmiş telemetri yok.")
 

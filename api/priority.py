@@ -42,9 +42,9 @@ def _validated_probabilities(probs: Mapping[str, float]) -> dict[str, float]:
     total = sum(normalized.values())
     if total == 0:
         raise ValueError("En az bir sınıf olasılığı verilmelidir")
-    if abs(total - 1.0) > 1e-6:
+    if abs(total - 1.0) > 1e-3:
         raise ValueError("Sınıf olasılıklarının toplamı 1 olmalıdır")
-    return normalized
+    return {name: value / total for name, value in normalized.items()}
 
 
 def compute_priority(probs: Mapping[str, float]) -> dict[str, int | float | str]:
@@ -74,10 +74,10 @@ def compute_priority(probs: Mapping[str, float]) -> dict[str, int | float | str]
         level = "green"
 
     return {
-        "health_score": round((1.0 - failure_prob) * 100, 2),
+        "health_score": int(round((1.0 - failure_prob) * 100)),
         "failure_prob": round(failure_prob, 4),
         "component": component,
-        "priority_score": round(priority_score, 2),
-        "expected_cost": round(expected_cost, 2),
+        "priority_score": int(round(priority_score)),
+        "expected_cost": int(round(expected_cost)),
         "level": level,
     }

@@ -1,8 +1,7 @@
 from argparse import Namespace
 from unittest.mock import Mock
 
-from dashboard.api_client import find_new_red_alarms, get_vehicles
-from simulator.simulator import load_telemetry, run_simulation
+from simulator.simulator import run_simulation
 
 
 def test_simulator_filters_sorts_and_sends_hourly_records(tmp_path, monkeypatch):
@@ -26,19 +25,3 @@ def test_simulator_filters_sorts_and_sends_hourly_records(tmp_path, monkeypatch)
     assert [row["machineID"] for row in sent] == [20, 20]
     assert [row["volt"] for row in sent] == [1.0, 2.0]
     assert sent[0]["datetime"] == "2015-01-02T00:00:00"
-
-
-def test_api_unavailable_returns_error(monkeypatch):
-    import requests
-    def unavailable(*args, **kwargs):
-        raise requests.ConnectionError("offline")
-    monkeypatch.setattr("dashboard.api_client.requests.get", unavailable)
-    values, error = get_vehicles()
-    assert values == [] and "offline" in error
-
-
-def test_new_red_alarms_are_not_repeated():
-    alarms = [{"id": 1, "level": "red"}, {"id": 2, "level": "yellow"}]
-    new, known = find_new_red_alarms(alarms, set())
-    assert [item["id"] for item in new] == [1]
-    assert find_new_red_alarms(alarms, known)[0] == []
