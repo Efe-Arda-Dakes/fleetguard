@@ -1,6 +1,9 @@
 #Kütüphaneleri import edip  FastAPI uygulamasını başlatıyoruz
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from collections import deque
+
 
 app = FastAPI(title="FleetGuard API", version="0.1.0")
 
@@ -43,6 +46,11 @@ class Alarm(BaseModel): #Alarm: alarm kayıtları.
 latest: dict[int, VehicleStatus] = {}
 alarms: list[Alarm] = []
 
+BUFFER_SIZE = 24
+
+# Her makinenin son 24 telemetri kaydı (eskiden yeniye)
+buffers: dict[int, deque[Telemetry]] = {}
+
 
 
 #Uç noktaları tanımlıyoruz
@@ -53,6 +61,10 @@ def health():
 
 @app.post("/telemetry", response_model=VehicleStatus)
 def receive_telemetry(t: Telemetry):
+
+    buf = buffers.setdefault(t.machineID, deque(maxlen=BUFFER_SIZE))
+    buf.append(t)
+
     # GEÇİCİ: model ve öncelik algoritması gelene kadar her araç yeşil döner
     status = VehicleStatus(
         machine_id=t.machineID,
@@ -80,6 +92,6 @@ def list_alarms(limit: int = 20):
 
 @app.get("/vehicles/{machine_id}/history", response_model=list[Telemetry])
 def vehicle_history(machine_id: int):
-    if machine_id not in latest:
+    if machine_id not in buffers:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
-    return []  # GEÇİCİ: Adım 2'de tampondan dolacak
+    return list(buffers[machine_id])
