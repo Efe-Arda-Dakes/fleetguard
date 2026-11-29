@@ -1,4 +1,85 @@
+#Kütüphaneleri import edip  FastAPI uygulamasını başlatıyoruz
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI(title="FleetGuard API", version="0.1.0")
+
+
+
+#Veri modellerini tanımlıyoruz
+class Telemetry(BaseModel): #Telemetry: simülatörden gelen veri.
+    machineID: int
+    datetime: str
+    volt: float
+    rotate: float
+    pressure: float
+    vibration: float
+
+
+class VehicleStatus(BaseModel): #VehicleStatus: API'nin cevabı.
+    machine_id: int
+    last_seen: str
+    health_score: int
+    failure_prob: float
+    component: str
+    priority_score: int
+    expected_cost: int
+    level: str
+
+
+class Alarm(BaseModel): #Alarm: alarm kayıtları. 
+    id: int
+    machine_id: int
+    ts: str
+    level: str
+    component: str
+    failure_prob: float
+    priority_score: int
+    expected_cost: int
+
+
+
+# Şimdilik veriler bellekte tutuluyor. Adım 3'te SQLite'a taşınacak.
+latest: dict[int, VehicleStatus] = {}
+alarms: list[Alarm] = []
+
+
+
+#Uç noktaları tanımlıyoruz
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/telemetry", response_model=VehicleStatus)
+def receive_telemetry(t: Telemetry):
+    # GEÇİCİ: model ve öncelik algoritması gelene kadar her araç yeşil döner
+    status = VehicleStatus(
+        machine_id=t.machineID,
+        last_seen=t.datetime,
+        health_score=100,
+        failure_prob=0.0,
+        component="none",
+        priority_score=0,
+        expected_cost=0,
+        level="green",
+    )
+    latest[t.machineID] = status
+    return status
+
+
+@app.get("/vehicles", response_model=list[VehicleStatus])
+def list_vehicles():
+    return sorted(latest.values(), key=lambda v: v.priority_score, reverse=True)
+
+
+@app.get("/alarms", response_model=list[Alarm])
+def list_alarms(limit: int = 20):
+    return alarms[:limit]
+
+
+@app.get("/vehicles/{machine_id}/history", response_model=list[Telemetry])
+def vehicle_history(machine_id: int):
+    if machine_id not in latest:
+        raise HTTPException(status_code=404, detail="Makine bulunamadı")
+    return []  # GEÇİCİ: Adım 2'de tampondan dolacak
