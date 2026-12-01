@@ -3,9 +3,17 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from collections import deque
+from contextlib import asynccontextmanager
+
+from api import db
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init_db()   # sunucu açılırken tabloları oluştur
+    yield
 
 
-app = FastAPI(title="FleetGuard API", version="0.1.0")
+app = FastAPI(title="FleetGuard API", version="0.1.0", lifespan=lifespan)
 
 
 
@@ -42,9 +50,6 @@ class Alarm(BaseModel): #Alarm: alarm kayıtları.
 
 
 
-# Şimdilik veriler bellekte tutuluyor. Adım 3'te SQLite'a taşınacak.
-latest: dict[int, VehicleStatus] = {}
-alarms: list[Alarm] = []
 
 BUFFER_SIZE = 24
 
@@ -76,18 +81,20 @@ def receive_telemetry(t: Telemetry):
         expected_cost=0,
         level="green",
     )
-    latest[t.machineID] = status
+    db.upsert_status(status.model_dump())
+    if status.level != "green":
+        db.insert_alarm(status.model_dump())
     return status
 
 
 @app.get("/vehicles", response_model=list[VehicleStatus])
 def list_vehicles():
-    return sorted(latest.values(), key=lambda v: v.priority_score, reverse=True)
+    return db.get_vehicles()
 
 
 @app.get("/alarms", response_model=list[Alarm])
 def list_alarms(limit: int = 20):
-    return alarms[:limit]
+    return db.get_alarms(limit)
 
 
 @app.get("/vehicles/{machine_id}/history", response_model=list[Telemetry])
