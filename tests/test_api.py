@@ -1,0 +1,97 @@
+#Hazırlık
+
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import app, buffers
+
+SOZLESME_ALANLARI = {
+    "machine_id", "last_seen", "health_score", "failure_prob",
+    "component", "priority_score", "expected_cost", "level",
+}
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    # Her test kendi geçici veritabanını kullanır, gerçek fleetguard.db'ye dokunulmaz
+    monkeypatch.setenv("FLEETGUARD_DB", str(tmp_path / "test.db"))
+    buffers.clear()
+    with TestClient(app) as c:
+        yield c
+    buffers.clear()
+
+
+def kayit(machine_id=1, saat=0, volt=170.0):
+    zaman = datetime(2015, 1, 1, 6) + timedelta(hours=saat)
+    return {
+        "machineID": machine_id,
+        "datetime": zaman.isoformat(),
+        "volt": volt,
+        "rotate": 446.6,
+        "pressure": 100.9,
+        "vibration": 40.4,
+    }
+
+
+#Temel testler
+def test_health(client):
+    cevap = client.get("/health")
+    assert cevap.status_code == 200
+    assert cevap.json() == {"status": "ok"}
+
+
+def test_telemetry_sozlesmedeki_alanlari_doner(client):
+    cevap = client.post("/telemetry", json=kayit())
+    assert cevap.status_code == 200
+    govde = cevap.json()
+    assert set(govde) == SOZLESME_ALANLARI
+    assert govde["level"] in {"green", "yellow", "red"}
+    for alan in ("health_score", "priority_score", "expected_cost"):
+        assert isinstance(govde[alan], int)
+
+
+def test_hatali_veri_422(client):
+    hatali = kayit()
+    hatali["volt"] = "abc"
+    assert client.post("/telemetry", json=hatali).status_code == 422
+
+
+#Araç listesi testleri
+def test_araclar_listede_gorunur(client):
+    client.post("/telemetry", json=kayit(machine_id=1))
+    client.post("/telemetry", json=kayit(machine_id=2))
+    araclar = client.get("/vehicles").json()
+    assert {a["machine_id"] for a in araclar} == {1, 2}
+
+
+def test_ayni_arac_tek_satir_ve_son_zaman(client):
+    client.post("/telemetry", json=kayit(machine_id=1, saat=0))
+    client.post("/telemetry", json=kayit(machine_id=1, saat=1))
+    araclar = client.get("/vehicles").json()
+    assert len(araclar) == 1
+    assert araclar[0]["last_seen"] == "2015-01-01T07:00:00"
+
+
+#Tampon testleri
+def test_gecmis_son_24_kaydi_tutar(client):
+    for i in range(30):
+        client.post("/telemetry", json=kayit(machine_id=5, saat=i, volt=170 + i))
+    gecmis = client.get("/vehicles/5/history").json()
+    assert len(gecmis) == 24
+    assert gecmis[0]["volt"] == 176
+    assert gecmis[-1]["volt"] == 199
+
+
+def test_bilinmeyen_makine_gecmisi_404(client):
+    assert client.get("/vehicles/99/history").status_code == 404
+
+
+#Kalıcılık testi
+def test_veriler_yeniden_baslatmada_kalir(client):
+    client.post("/telemetry", json=kayit(machine_id=7))
+    # Sunucuyu kapatıp aynı veritabanıyla yeniden açıyoruz
+    with TestClient(app) as yeni:
+        araclar = yeni.get("/vehicles").json()
+    assert any(a["machine_id"] == 7 for a in araclar)
