@@ -151,4 +151,21 @@ pytest tests/test_simulator_api_integration.py
 
 Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
 
-Mevcut API iskeleti her araç için geçici olarak yeşil durum döndürür; araç geçmişi, alarm üretimi, SQLite, model ve öncelik fonksiyonu API'ye henüz bağlanmamıştır. Panelde geçmiş grafiği ve gerçek alarm sonuçları bu entegrasyonlardan sonra görünür.
+### API ve veritabanı
+
+API'yi repo kökünde başlatın:
+
+    uvicorn api.main:app --reload
+
+Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
+
+- Araç durumları ve alarmlar repo kökündeki `fleetguard.db` (SQLite) dosyasında tutulur. Dosya API ilk açıldığında otomatik oluşturulur ve GitHub'a gönderilmez.
+- Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
+- Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
+- Tahmin şu an `api/model_service.py` içindeki geçici bir kuralla yapılıyor: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılıyor (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration). Eğitilmiş model hazır olduğunda bu dosya değişecek.
+
+### Testler
+
+Repo kökünde:
+
+    pytest
