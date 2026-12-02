@@ -95,3 +95,18 @@ def test_veriler_yeniden_baslatmada_kalir(client):
     with TestClient(app) as yeni:
         araclar = yeni.get("/vehicles").json()
     assert any(a["machine_id"] == 7 for a in araclar)
+
+
+def test_yuksek_titresim_alarm_olusturur(client):
+    for i in range(3):
+        k = kayit(machine_id=3, saat=i)
+        k["vibration"] = 60.0
+        client.post("/telemetry", json=k)
+
+    arac = client.get("/vehicles").json()[0]
+    assert arac["component"] == "comp4"
+    assert arac["level"] == "red"
+
+    alarmlar = client.get("/alarms").json()
+    assert len(alarmlar) > 0
+    assert alarmlar[0]["machine_id"] == 3

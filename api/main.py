@@ -6,6 +6,8 @@ from collections import deque
 from contextlib import asynccontextmanager
 
 from api import db
+from api.model_service import predict_proba
+from api.priority import compute_priority
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -66,21 +68,16 @@ def health():
 
 @app.post("/telemetry", response_model=VehicleStatus)
 def receive_telemetry(t: Telemetry):
-
     buf = buffers.setdefault(t.machineID, deque(maxlen=BUFFER_SIZE))
     buf.append(t)
 
-    # GEÇİCİ: model ve öncelik algoritması gelene kadar her araç yeşil döner
-    status = VehicleStatus(
-        machine_id=t.machineID,
-        last_seen=t.datetime,
-        health_score=100,
-        failure_prob=0.0,
-        component="none",
-        priority_score=0,
-        expected_cost=0,
-        level="green",
-    )
+    # 1) Tampondaki kayıtlardan 5 sınıfın olasılığını tahmin et
+    probs = predict_proba([row.model_dump() for row in buf])
+    # 2) Olasılıkları sağlık skoru, öncelik ve seviyeye çevir (Nazlı'nın algoritması)
+    result = compute_priority(probs)
+    # 3) Sözleşmedeki formata koy
+    status = VehicleStatus(machine_id=t.machineID, last_seen=t.datetime, **result)
+
     db.upsert_status(status.model_dump())
     if status.level != "green":
         db.insert_alarm(status.model_dump())
