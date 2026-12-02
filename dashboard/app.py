@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
+
+# `streamlit run dashboard/app.py` may omit the repository root from sys.path.
+PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 from dashboard.api_client import DEFAULT_API_BASE_URL, find_new_red_alarms, get_alarms, get_history, get_vehicles
 

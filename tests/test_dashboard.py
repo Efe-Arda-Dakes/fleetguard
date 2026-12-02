@@ -1,4 +1,6 @@
 from pathlib import Path
+import subprocess
+import sys
 
 from streamlit.testing.v1 import AppTest
 
@@ -19,3 +21,17 @@ def test_four_sensors_have_separate_charts(monkeypatch):
     assert not app.exception
     assert len(app.get("vega_lite_chart")) == 4
     assert {"volt", "rotate", "pressure", "vibration"} <= {caption.value for caption in app.caption}
+
+
+def test_app_imports_without_repo_root_on_python_path(tmp_path):
+    app_path = Path(__file__).resolve().parents[1] / "dashboard/app.py"
+    script = (
+        "import runpy, sys; "
+        "sys.path = [p for p in sys.path if p and p != sys.argv[2]]; "
+        "runpy.run_path(sys.argv[1], run_name='__main__')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(app_path), str(app_path.parents[1])],
+        cwd=tmp_path, capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
