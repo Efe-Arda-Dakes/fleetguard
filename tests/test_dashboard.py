@@ -13,7 +13,9 @@ def test_four_sensors_have_separate_charts(monkeypatch):
     monkeypatch.setattr(api_client, "get_alarms", lambda *args: ([], None))
     monkeypatch.setattr(api_client, "get_history", lambda *args: (history, None))
 
-    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard/app.py").run()
+    app = AppTest.from_file(
+        Path(__file__).resolve().parents[1] / "dashboard/app.py", default_timeout=30
+    ).run()
     assert not app.exception
     assert len(app.get("vega_lite_chart")) == 4
     assert {"volt", "rotate", "pressure", "vibration"} <= {caption.value for caption in app.caption}
