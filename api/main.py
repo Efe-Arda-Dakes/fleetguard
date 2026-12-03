@@ -1,8 +1,21 @@
 #Kütüphaneleri import edip  FastAPI uygulamasını başlatıyoruz
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from collections import deque
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="FleetGuard API", version="0.1.0")
+from api import db
+from api.model_service import predict_proba
+from api.priority import compute_priority
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init_db()   # sunucu açılırken tabloları oluştur
+    yield
+
+
+app = FastAPI(title="FleetGuard API", version="0.1.0", lifespan=lifespan)
 
 
 
@@ -39,9 +52,11 @@ class Alarm(BaseModel): #Alarm: alarm kayıtları.
 
 
 
-# Şimdilik veriler bellekte tutuluyor. Adım 3'te SQLite'a taşınacak.
-latest: dict[int, VehicleStatus] = {}
-alarms: list[Alarm] = []
+
+BUFFER_SIZE = 24
+
+# Her makinenin son 24 telemetri kaydı (eskiden yeniye)
+buffers: dict[int, deque[Telemetry]] = {}
 
 
 
@@ -53,33 +68,34 @@ def health():
 
 @app.post("/telemetry", response_model=VehicleStatus)
 def receive_telemetry(t: Telemetry):
-    # GEÇİCİ: model ve öncelik algoritması gelene kadar her araç yeşil döner
-    status = VehicleStatus(
-        machine_id=t.machineID,
-        last_seen=t.datetime,
-        health_score=100,
-        failure_prob=0.0,
-        component="none",
-        priority_score=0,
-        expected_cost=0,
-        level="green",
-    )
-    latest[t.machineID] = status
+    buf = buffers.setdefault(t.machineID, deque(maxlen=BUFFER_SIZE))
+    buf.append(t)
+
+    # 1) Tampondaki kayıtlardan 5 sınıfın olasılığını tahmin et
+    probs = predict_proba([row.model_dump() for row in buf])
+    # 2) Olasılıkları sağlık skoru, öncelik ve seviyeye çevir (Nazlı'nın algoritması)
+    result = compute_priority(probs)
+    # 3) Sözleşmedeki formata koy
+    status = VehicleStatus(machine_id=t.machineID, last_seen=t.datetime, **result)
+
+    db.upsert_status(status.model_dump())
+    if status.level != "green":
+        db.insert_alarm(status.model_dump())
     return status
 
 
 @app.get("/vehicles", response_model=list[VehicleStatus])
 def list_vehicles():
-    return sorted(latest.values(), key=lambda v: v.priority_score, reverse=True)
+    return db.get_vehicles()
 
 
 @app.get("/alarms", response_model=list[Alarm])
 def list_alarms(limit: int = 20):
-    return alarms[:limit]
+    return db.get_alarms(limit)
 
 
 @app.get("/vehicles/{machine_id}/history", response_model=list[Telemetry])
 def vehicle_history(machine_id: int):
-    if machine_id not in latest:
+    if machine_id not in buffers:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
-    return []  # GEÇİCİ: Adım 2'de tampondan dolacak
+    return list(buffers[machine_id])

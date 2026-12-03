@@ -5,19 +5,18 @@ from argparse import Namespace
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import alarms, app, latest
+from api.main import app, buffers
 from dashboard.api_client import get_alarms, get_history, get_vehicles
 from simulator.simulator import run_simulation
 
 
 @pytest.fixture
-def api_client():
-    latest.clear()
-    alarms.clear()
+def api_client(tmp_path, monkeypatch):
+    monkeypatch.setenv("FLEETGUARD_DB", str(tmp_path / "test.db"))
+    buffers.clear()
     with TestClient(app) as client:
         yield client
-    latest.clear()
-    alarms.clear()
+    buffers.clear()
 
 
 def test_simulator_to_api_to_dashboard(tmp_path, monkeypatch, api_client):
