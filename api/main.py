@@ -13,6 +13,8 @@ from api.priority import compute_priority
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()   # sunucu açılırken tabloları oluştur
+    buffers.clear()
+    db.reset_prediction_status()
     yield
 
 
