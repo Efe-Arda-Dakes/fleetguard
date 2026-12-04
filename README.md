@@ -163,6 +163,7 @@ Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
 
 - Araç durumları ve alarmlar repo kökündeki `fleetguard.db` (SQLite) dosyasında tutulur. Dosya API ilk açıldığında otomatik oluşturulur ve GitHub'a gönderilmez.
 - Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
+- Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
 - Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
 - Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Model dosyaları GitHub'da değildir: Drive'daki fleetguard klasöründen `model.pkl` ve `features.json` dosyalarını indirip repodaki `models/` klasörüne koyun. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
 - Bu üç dosyadan biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).

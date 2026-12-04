@@ -55,6 +55,19 @@ def init_db() -> None:
             )
             """
         )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(vehicle_status)")}
+        if "history_count" not in columns:
+            conn.execute("ALTER TABLE vehicle_status ADD COLUMN history_count INTEGER NOT NULL DEFAULT 0")
+
+
+def reset_prediction_status() -> None:
+    """Bellekteki geçmiş sıfırlandığında eski tahminleri hazır göstermeyin."""
+    with get_connection() as conn:
+        conn.execute(
+            """UPDATE vehicle_status SET history_count = 0, health_score = 100,
+               failure_prob = 0, component = 'none', priority_score = 0,
+               expected_cost = 0, level = 'green'"""
+        )
 
 
 #Araç durumunu kaydet ya da güncelle

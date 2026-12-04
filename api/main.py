@@ -17,6 +17,8 @@ async def lifespan(app: FastAPI):
         print("FleetGuard: Eğitilmiş model yüklendi (models/model.pkl)")
     else:
         print("FleetGuard: Model bulunamadı, geçici kural kullanılıyor")
+    buffers.clear()
+    db.reset_prediction_status()
     yield
 
 
