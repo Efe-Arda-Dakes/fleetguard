@@ -226,4 +226,5 @@ __marimo__/
 data/raw/*
 !data/raw/.gitkeep
 models/*.pkl
+models/features.json
 *.db
