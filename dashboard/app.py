@@ -17,6 +17,22 @@ from dashboard.api_client import DEFAULT_API_BASE_URL, find_new_red_alarms, get_
 
 SENSORS = ["volt", "rotate", "pressure", "vibration"]
 LEVEL_ICON = {"red": "🔴", "yellow": "🟡", "green": "🟢"}
+REQUIRED_HISTORY = 24
+
+
+def history_count(vehicle: dict) -> int | None:
+    count = vehicle.get("history_count")
+    return count if isinstance(count, int) and not isinstance(count, bool) and 0 <= count <= REQUIRED_HISTORY else None
+
+
+def vehicle_status(vehicle: dict) -> str:
+    count = history_count(vehicle)
+    if count is None:
+        return "⚪ Veri durumu bilinmiyor"
+    if count < REQUIRED_HISTORY:
+        return f"⏳ Veri bekleniyor ({count}/{REQUIRED_HISTORY})"
+    level = vehicle.get("level")
+    return f"{LEVEL_ICON.get(level, '⚪')} {level or 'Bilinmiyor'}"
 
 st.set_page_config(page_title="FleetGuard", page_icon="🛠️", layout="wide")
 st.title("FleetGuard Filo Sağlık Paneli")
@@ -34,9 +50,10 @@ def render_dashboard() -> None:
         st.warning(alarm_error)
 
     total = len(vehicles)
-    red_count = sum(v.get("level") == "red" for v in vehicles)
-    yellow_count = sum(v.get("level") == "yellow" for v in vehicles)
-    total_cost = sum(float(v.get("expected_cost") or 0) for v in vehicles)
+    ready = [v for v in vehicles if history_count(v) == REQUIRED_HISTORY]
+    red_count = sum(v.get("level") == "red" for v in ready)
+    yellow_count = sum(v.get("level") == "yellow" for v in ready)
+    total_cost = sum(float(v.get("expected_cost") or 0) for v in ready)
     metrics = st.columns(4)
     metrics[0].metric("Toplam araç", total)
     metrics[1].metric("Kırmızı alarm", red_count)
@@ -55,7 +72,11 @@ def render_dashboard() -> None:
     st.subheader("Araç öncelik listesi")
     if vehicles:
         display = pd.DataFrame(vehicles)
-        display["durum"] = display.get("level", pd.Series(dtype=str)).map(LEVEL_ICON).fillna("⚪")
+        display["durum"] = [vehicle_status(v) for v in vehicles]
+        waiting = display["durum"].str.startswith(("⏳", "⚪ Veri"))
+        for column in ("component", "health_score", "failure_prob", "priority_score", "expected_cost", "level"):
+            if column in display.columns:
+                display.loc[waiting, column] = None
         preferred = ["durum", "machine_id", "component", "health_score", "failure_prob", "priority_score", "expected_cost", "level", "last_seen"]
         st.dataframe(display[[column for column in preferred if column in display.columns]], use_container_width=True, hide_index=True)
     else:
@@ -74,6 +95,12 @@ def render_dashboard() -> None:
             return
         selected_label = st.selectbox("Araç detayı", list(choices), key="selected_machine")
         selected_machine = choices[selected_label]
+        selected_vehicle = next(v for v in vehicles if v.get("machine_id") == selected_machine)
+        count = history_count(selected_vehicle)
+        if count is None:
+            st.warning("Bu araç için veri durumu bilinmiyor. API sürümünü kontrol edin.")
+        elif count < REQUIRED_HISTORY:
+            st.info(f"Veri bekleniyor ({count}/{REQUIRED_HISTORY}). Tahmin için 24 kesintisiz saatlik kayıt gerekli.")
         history, history_error = get_history(int(selected_machine), api_base_url)
         if history_error:
             st.warning(history_error)
