@@ -52,7 +52,8 @@ API bu formatta cevap döner:
   "component": "comp2",
   "priority_score": 21,
   "expected_cost": 21000,
-  "level": "yellow"
+  "level": "yellow",
+  "history_count": 24
 }
 ```
 
@@ -66,6 +67,7 @@ API bu formatta cevap döner:
 | priority_score | int | 0-100, yüksek = önce bakım yapılmalı |
 | expected_cost | int | Beklenen maliyet (TL) |
 | level | string | red, yellow, green |
+| history_count | int | Tampondaki kesintisiz saatlik kayıt sayısı (0–24). 24'ten azsa tahmin yapılmaz: araç yeşil, skorlar 0 döner. Panel bu durumda "veri bekleniyor" gösterir. |
 
 ### 2. GET /vehicles (Dashboard → API)
 
@@ -161,8 +163,10 @@ Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
 
 - Araç durumları ve alarmlar repo kökündeki `fleetguard.db` (SQLite) dosyasında tutulur. Dosya API ilk açıldığında otomatik oluşturulur ve GitHub'a gönderilmez.
 - Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
+- Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
 - Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
 - Tahmin şu an `api/model_service.py` içindeki geçici bir kuralla yapılıyor: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılıyor (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration). Eğitilmiş model hazır olduğunda bu dosya değişecek.
+- Tahmin için her makinenin son 24 saatlik kesintisiz verisi gerekir. API yeniden başlatıldıktan ya da simülatör yeniden başlatıldıktan sonra her araç yaklaşık 24 simüle saat boyunca "veri bekleniyor" durumunda kalır.
 
 ### Testler
 

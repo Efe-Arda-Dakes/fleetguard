@@ -36,7 +36,8 @@ def init_db() -> None:
                 component      TEXT    NOT NULL,
                 priority_score INTEGER NOT NULL,
                 expected_cost  INTEGER NOT NULL,
-                level          TEXT    NOT NULL
+                level          TEXT    NOT NULL,
+                history_count  INTEGER NOT NULL DEFAULT 0
             )
             """
         )
@@ -54,6 +55,19 @@ def init_db() -> None:
             )
             """
         )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(vehicle_status)")}
+        if "history_count" not in columns:
+            conn.execute("ALTER TABLE vehicle_status ADD COLUMN history_count INTEGER NOT NULL DEFAULT 0")
+
+
+def reset_prediction_status() -> None:
+    """Bellekteki geçmiş sıfırlandığında eski tahminleri hazır göstermeyin."""
+    with get_connection() as conn:
+        conn.execute(
+            """UPDATE vehicle_status SET history_count = 0, health_score = 100,
+               failure_prob = 0, component = 'none', priority_score = 0,
+               expected_cost = 0, level = 'green'"""
+        )
 
 
 #Araç durumunu kaydet ya da güncelle
@@ -63,10 +77,10 @@ def upsert_status(status: dict) -> None:
             """
             INSERT INTO vehicle_status
                 (machine_id, last_seen, health_score, failure_prob,
-                 component, priority_score, expected_cost, level)
+                 component, priority_score, expected_cost, level, history_count)
             VALUES
                 (:machine_id, :last_seen, :health_score, :failure_prob,
-                 :component, :priority_score, :expected_cost, :level)
+                 :component, :priority_score, :expected_cost, :level, :history_count)
             ON CONFLICT(machine_id) DO UPDATE SET
                 last_seen      = excluded.last_seen,
                 health_score   = excluded.health_score,
@@ -74,7 +88,8 @@ def upsert_status(status: dict) -> None:
                 component      = excluded.component,
                 priority_score = excluded.priority_score,
                 expected_cost  = excluded.expected_cost,
-                level          = excluded.level
+                level          = excluded.level,
+                history_count  = excluded.history_count
             """,
             status,
         )
