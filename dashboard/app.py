@@ -78,13 +78,13 @@ def render_dashboard() -> None:
             if column in display.columns:
                 display.loc[waiting, column] = None
         preferred = ["durum", "machine_id", "component", "health_score", "failure_prob", "priority_score", "expected_cost", "level", "last_seen"]
-        st.dataframe(display[[column for column in preferred if column in display.columns]], use_container_width=True, hide_index=True)
+        st.dataframe(display[[column for column in preferred if column in display.columns]], width="stretch", hide_index=True)
     else:
         st.info("Henüz araç verisi yok. Simülatörü başlatın veya API bağlantısını kontrol edin.")
 
     st.subheader("Son alarmlar")
     if alarms:
-        st.dataframe(pd.DataFrame(alarms), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(alarms), width="stretch", hide_index=True)
     else:
         st.caption("Sarı veya kırmızı alarm yok.")
 
