@@ -7,12 +7,16 @@ from collections import deque
 from contextlib import asynccontextmanager
 
 from api import db
-from api.model_service import predict_proba
+from api import model_service
 from api.priority import compute_priority
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()   # sunucu açılırken tabloları oluştur
+    db.init_db()
+    if model_service.load_model():
+        print("FleetGuard: Eğitilmiş model yüklendi (models/model.pkl)")
+    else:
+        print("FleetGuard: Model bulunamadı, geçici kural kullanılıyor")
     yield
 
 
@@ -111,7 +115,7 @@ def receive_telemetry(t: Telemetry):
     if count < MIN_HISTORY:
         result = NO_PREDICTION  # veri bekleniyor
     else:
-        probs = predict_proba([row.model_dump() for row in buf])
+        probs = model_service.predict_proba([row.model_dump() for row in buf])
         result = compute_priority(probs)
 
     status = VehicleStatus(

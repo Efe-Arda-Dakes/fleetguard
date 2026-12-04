@@ -17,6 +17,7 @@ SOZLESME_ALANLARI = {
 def client(tmp_path, monkeypatch):
     # Her test kendi geçici veritabanını kullanır, gerçek fleetguard.db'ye dokunulmaz
     monkeypatch.setenv("FLEETGUARD_DB", str(tmp_path / "test.db"))
+    monkeypatch.setenv("FLEETGUARD_MODEL", str(tmp_path / "model_yok.pkl"))
     buffers.clear()
     with TestClient(app) as c:
         yield c
