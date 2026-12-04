@@ -36,7 +36,8 @@ def init_db() -> None:
                 component      TEXT    NOT NULL,
                 priority_score INTEGER NOT NULL,
                 expected_cost  INTEGER NOT NULL,
-                level          TEXT    NOT NULL
+                level          TEXT    NOT NULL,
+                history_count  INTEGER NOT NULL DEFAULT 0
             )
             """
         )
@@ -63,10 +64,10 @@ def upsert_status(status: dict) -> None:
             """
             INSERT INTO vehicle_status
                 (machine_id, last_seen, health_score, failure_prob,
-                 component, priority_score, expected_cost, level)
+                 component, priority_score, expected_cost, level, history_count)
             VALUES
                 (:machine_id, :last_seen, :health_score, :failure_prob,
-                 :component, :priority_score, :expected_cost, :level)
+                 :component, :priority_score, :expected_cost, :level, :history_count)
             ON CONFLICT(machine_id) DO UPDATE SET
                 last_seen      = excluded.last_seen,
                 health_score   = excluded.health_score,
@@ -74,7 +75,8 @@ def upsert_status(status: dict) -> None:
                 component      = excluded.component,
                 priority_score = excluded.priority_score,
                 expected_cost  = excluded.expected_cost,
-                level          = excluded.level
+                level          = excluded.level,
+                history_count  = excluded.history_count
             """,
             status,
         )

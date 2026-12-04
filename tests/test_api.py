@@ -9,7 +9,7 @@ from api.main import app, buffers
 
 SOZLESME_ALANLARI = {
     "machine_id", "last_seen", "health_score", "failure_prob",
-    "component", "priority_score", "expected_cost", "level",
+    "component", "priority_score", "expected_cost", "level", "history_count",
 }
 
 
@@ -98,15 +98,49 @@ def test_veriler_yeniden_baslatmada_kalir(client):
 
 
 def test_yuksek_titresim_alarm_olusturur(client):
-    for i in range(3):
+    for i in range(24):
         k = kayit(machine_id=3, saat=i)
         k["vibration"] = 60.0
-        client.post("/telemetry", json=k)
+        cevap = client.post("/telemetry", json=k)
 
-    arac = client.get("/vehicles").json()[0]
-    assert arac["component"] == "comp4"
-    assert arac["level"] == "red"
+    son = cevap.json()
+    assert son["history_count"] == 24
+    assert son["component"] == "comp4"
+    assert son["level"] == "red"
 
     alarmlar = client.get("/alarms").json()
     assert len(alarmlar) > 0
     assert alarmlar[0]["machine_id"] == 3
+
+
+def test_24_kayittan_once_veri_bekleniyor(client):
+    for i in range(23):
+        k = kayit(machine_id=4, saat=i)
+        k["vibration"] = 60.0  # arızalı gibi görünse bile
+        cevap = client.post("/telemetry", json=k)
+    govde = cevap.json()
+    assert govde["history_count"] == 23
+    assert govde["level"] == "green"
+    assert govde["failure_prob"] == 0.0
+    assert client.get("/alarms").json() == []
+
+
+def test_eksik_saat_sayaci_sifirlar(client):
+    for i in range(10):
+        client.post("/telemetry", json=kayit(machine_id=6, saat=i))
+    cevap = client.post("/telemetry", json=kayit(machine_id=6, saat=11))  # saat 10 eksik
+    assert cevap.json()["history_count"] == 1
+
+
+def test_zaman_geri_giderse_tampon_sifirlanir(client):
+    for i in range(5):
+        client.post("/telemetry", json=kayit(machine_id=8, saat=i))
+    cevap = client.post("/telemetry", json=kayit(machine_id=8, saat=0))  # simülatör yeniden başladı
+    assert cevap.json()["history_count"] == 1
+    assert len(client.get("/vehicles/8/history").json()) == 1
+
+
+def test_gecersiz_tarih_422(client):
+    hatali = kayit()
+    hatali["datetime"] = "string"
+    assert client.post("/telemetry", json=hatali).status_code == 422

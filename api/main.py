@@ -1,5 +1,6 @@
 #Kütüphaneleri import edip  FastAPI uygulamasını başlatıyoruz
 
+from datetime import datetime, timedelta
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from collections import deque
@@ -38,6 +39,7 @@ class VehicleStatus(BaseModel): #VehicleStatus: API'nin cevabı.
     priority_score: int
     expected_cost: int
     level: str
+    history_count: int = 0
 
 
 class Alarm(BaseModel): #Alarm: alarm kayıtları. 
@@ -55,6 +57,31 @@ class Alarm(BaseModel): #Alarm: alarm kayıtları.
 
 BUFFER_SIZE = 24
 
+MIN_HISTORY = 24  # tahmin için gereken kesintisiz saatlik kayıt sayısı
+
+NO_PREDICTION = {
+    "health_score": 100,
+    "failure_prob": 0.0,
+    "component": "none",
+    "priority_score": 0,
+    "expected_cost": 0,
+    "level": "green",
+}
+
+
+def kesintisiz_kayit_sayisi(buf) -> int:
+    """Son kayıttan geriye doğru, aralarında tam 1 saat olan kayıtları sayar."""
+    if not buf:
+        return 0
+    zamanlar = [datetime.fromisoformat(r.datetime) for r in buf]
+    sayi = 1
+    for i in range(len(zamanlar) - 1, 0, -1):
+        if zamanlar[i] - zamanlar[i - 1] == timedelta(hours=1):
+            sayi += 1
+        else:
+            break
+    return sayi
+
 # Her makinenin son 24 telemetri kaydı (eskiden yeniye)
 buffers: dict[int, deque[Telemetry]] = {}
 
@@ -68,16 +95,28 @@ def health():
 
 @app.post("/telemetry", response_model=VehicleStatus)
 def receive_telemetry(t: Telemetry):
+    try:
+        yeni_zaman = datetime.fromisoformat(t.datetime)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="datetime ISO formatında olmalı, örn. 2015-01-01T06:00:00")
+
     buf = buffers.setdefault(t.machineID, deque(maxlen=BUFFER_SIZE))
+
+    # Simülatör yeniden başlatıldıysa zaman geriye gider: o makinenin tamponunu sıfırla
+    if buf and yeni_zaman <= datetime.fromisoformat(buf[-1].datetime):
+        buf.clear()
     buf.append(t)
 
-    # 1) Tampondaki kayıtlardan 5 sınıfın olasılığını tahmin et
-    probs = predict_proba([row.model_dump() for row in buf])
-    # 2) Olasılıkları sağlık skoru, öncelik ve seviyeye çevir (Nazlı'nın algoritması)
-    result = compute_priority(probs)
-    # 3) Sözleşmedeki formata koy
-    status = VehicleStatus(machine_id=t.machineID, last_seen=t.datetime, **result)
+    count = kesintisiz_kayit_sayisi(buf)
+    if count < MIN_HISTORY:
+        result = NO_PREDICTION  # veri bekleniyor
+    else:
+        probs = predict_proba([row.model_dump() for row in buf])
+        result = compute_priority(probs)
 
+    status = VehicleStatus(
+        machine_id=t.machineID, last_seen=t.datetime, history_count=count, **result
+    )
     db.upsert_status(status.model_dump())
     if status.level != "green":
         db.insert_alarm(status.model_dump())
