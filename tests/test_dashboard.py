@@ -7,6 +7,12 @@ from streamlit.testing.v1 import AppTest
 from dashboard import api_client
 
 
+def run_app():
+    return AppTest.from_file(
+        Path(__file__).resolve().parents[1] / "dashboard/app.py", default_timeout=30
+    ).run()
+
+
 def test_four_sensors_have_separate_charts(monkeypatch):
     vehicles = [{"machine_id": 1, "level": "green", "priority_score": 0, "expected_cost": 0}]
     history = [{"datetime": "2015-01-01T00:00:00", "volt": 170, "rotate": 450,
@@ -15,9 +21,7 @@ def test_four_sensors_have_separate_charts(monkeypatch):
     monkeypatch.setattr(api_client, "get_alarms", lambda *args: ([], None))
     monkeypatch.setattr(api_client, "get_history", lambda *args: (history, None))
 
-    app = AppTest.from_file(
-        Path(__file__).resolve().parents[1] / "dashboard/app.py", default_timeout=30
-    ).run()
+    app = run_app()
     assert not app.exception
     assert len(app.get("vega_lite_chart")) == 4
     assert {"volt", "rotate", "pressure", "vibration"} <= {caption.value for caption in app.caption}
@@ -34,7 +38,7 @@ def test_waiting_and_ready_vehicles_are_distinguished(monkeypatch):
     monkeypatch.setattr(api_client, "get_alarms", lambda *args: ([], None))
     monkeypatch.setattr(api_client, "get_history", lambda *args: ([], None))
 
-    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard/app.py").run()
+    app = run_app()
     assert not app.exception
     frame = app.dataframe[0].value.set_index("machine_id")
     assert "Veri bekleniyor (5/24)" in frame.loc[1, "durum"]
@@ -49,7 +53,7 @@ def test_missing_history_count_is_not_shown_as_healthy(monkeypatch):
     monkeypatch.setattr(api_client, "get_vehicles", lambda *args: ([{"machine_id": 1, "level": "green"}], None))
     monkeypatch.setattr(api_client, "get_alarms", lambda *args: ([], None))
     monkeypatch.setattr(api_client, "get_history", lambda *args: ([], None))
-    app = AppTest.from_file(Path(__file__).resolve().parents[1] / "dashboard/app.py").run()
+    app = run_app()
     assert not app.exception
     assert "Veri durumu bilinmiyor" in app.dataframe[0].value.iloc[0]["durum"]
     assert any("API sürümünü kontrol edin" in item.value for item in app.warning)
