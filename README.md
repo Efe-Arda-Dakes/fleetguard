@@ -19,7 +19,74 @@ Her üye projenin çekirdek kodunda bir modülün sahibidir ve kendi modülünü
 **Ortak işler:** API sözleşmesi, rapor ve sunum birlikte hazırlanır. Her Pull Request'i yazan dışında bir üye inceler.
 
 ## Veri
-Kaggle "Microsoft Azure Predictive Maintenance" setindeki 5 CSV, data/raw/ klasörüne konur.
+
+Kaggle "Microsoft Azure Predictive Maintenance" setindeki 5 CSV, `data/raw/` klasörüne konur.
+
+## Kurulum
+
+Windows PowerShell'de, repo kökünde:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Ardından:
+
+1. **Veri:** Kaggle'dan indirilen 5 CSV dosyasını (`PdM_telemetry.csv`, `PdM_errors.csv`, `PdM_maint.csv`, `PdM_failures.csv`, `PdM_machines.csv`) `data/raw/` klasörüne koyun.
+2. **Model:** Drive'daki fleetguard klasöründen `model.pkl` ve `features.json` dosyalarını indirip `models/` klasörüne koyun.
+
+Veri ve model dosyaları GitHub'a gönderilmez (`.gitignore`).
+
+## Çalıştırma
+
+Sistemi üç ayrı terminalde, sırasıyla API, panel ve simülatör olarak başlatın. Her terminalde sanal ortam aktif olmalı ve repo kökünde olunmalı.
+
+### API ve veritabanı
+
+```powershell
+uvicorn api.main:app --reload
+```
+
+Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
+
+- Araç durumları ve alarmlar repo kökündeki `fleetguard.db` (SQLite) dosyasında tutulur. Dosya API ilk açıldığında otomatik oluşturulur ve GitHub'a gönderilmez.
+- Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
+- Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
+- Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
+- Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Model dosyaları GitHub'da değildir: Drive'daki fleetguard klasöründen `model.pkl` ve `features.json` dosyalarını indirip repodaki `models/` klasörüne koyun. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
+- Bu üç dosyadan biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).
+- API açılırken hangisinin kullanıldığını terminale yazar.
+- Tahmin için her makinenin son 24 saatlik kesintisiz verisi gerekir. API yeniden başlatıldıktan ya da simülatör yeniden başlatıldıktan sonra her araç yaklaşık 24 simüle saat boyunca "veri bekleniyor" durumunda kalır.
+
+### Simülatör ve panel
+
+Veri dosyasını `data/raw/PdM_telemetry.csv` konumuna yerleştirin. API çalışırken repo kökünde:
+
+```powershell
+streamlit run dashboard/app.py
+python simulator/simulator.py --machines 10 --interval 1 --start 2015-06-10
+```
+
+Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
+
+### Testler
+
+Repo kökünde bütün testler:
+
+```powershell
+pytest
+```
+
+Tek bir dosyayı çalıştırmak için örneğin:
+
+```powershell
+pytest tests/test_priority.py
+pytest tests/test_simulator_api_integration.py
+```
+
+Model dosyası `models/` klasöründe yoksa modelle ilgili test atlanır (skipped).
 
 ## API Sözleşmesi
 
@@ -90,8 +157,6 @@ Son sarı ve kırmızı alarmları en yeniden eskiye doğru döner.
 
 Bir makinenin son 24 telemetri kaydını, POST /telemetry formatında, eskiden yeniye doğru döner.
 
----
-
 ### Model ↔ API anlaşması (Selim ↔ Efe)
 
 - Özellikler `common/features.py` içindeki tek bir fonksiyonla hesaplanır. Selim yazar, Efe API'de aynı fonksiyonu kullanır.
@@ -125,7 +190,6 @@ Bir makinenin son 24 telemetri kaydını, POST /telemetry formatında, eskiden y
 ```
 
 - Efe modelden gelen olasılıklarla bu fonksiyonu çağırır ve sonucu API cevabına koyar.
-- Maliyet tablosu ve formül Nazlı tarafından aşağıya eklenecek.
 
 ### Maliyet tablosu ve öncelik formülü
 
@@ -139,39 +203,3 @@ Tutarlar veri setinden gelmez; proje için varsayımsal TL değerleridir.
 | comp4 | 8.000 | 0 | 8.000 |
 
 Arıza olasılığı `1 - P(none)`, sağlık skoru `100 × P(none)` olarak hesaplanır. Beklenen maliyet, her bileşenin olasılığı ile toplam maliyetinin çarpımlarının toplamıdır. Öncelik skoru beklenen maliyetin 180.000 TL'ye oranının 100 ile çarpılmasıyla bulunur. Arıza olasılığı en az 0,70 veya öncelik skoru en az 50 ise kırmızı; değilse olasılık en az 0,30 ise sarı; diğer durumlarda yeşildir.
-
-### Simülatör ve panel
-
-Veri dosyasını `data/raw/PdM_telemetry.csv` konumuna yerleştirin. API çalışırken repo kökünde:
-
-```bash
-python simulator/simulator.py --machines 10 --interval 1 --start 2015-06-10
-streamlit run dashboard/app.py
-pytest tests/test_priority.py
-pytest tests/test_simulator_api_integration.py
-```
-
-Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
-
-### API ve veritabanı
-
-API'yi repo kökünde başlatın:
-
-    uvicorn api.main:app --reload
-
-Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
-
-- Araç durumları ve alarmlar repo kökündeki `fleetguard.db` (SQLite) dosyasında tutulur. Dosya API ilk açıldığında otomatik oluşturulur ve GitHub'a gönderilmez.
-- Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
-- Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
-- Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
-- Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Model dosyaları GitHub'da değildir: Drive'daki fleetguard klasöründen `model.pkl` ve `features.json` dosyalarını indirip repodaki `models/` klasörüne koyun. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
-- Bu üç dosyadan biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).
-- API açılırken hangisinin kullanıldığını terminale yazar.
-- Tahmin için her makinenin son 24 saatlik kesintisiz verisi gerekir. API yeniden başlatıldıktan ya da simülatör yeniden başlatıldıktan sonra her araç yaklaşık 24 simüle saat boyunca "veri bekleniyor" durumunda kalır.
-
-### Testler
-
-Repo kökünde:
-
-    pytest
