@@ -23,6 +23,8 @@ def test_four_sensors_have_separate_charts(monkeypatch):
 
     app = run_app()
     assert not app.exception
+    app.session_state["tab"] = "Araç detayı"
+    app.run()
     assert len(app.get("vega_lite_chart")) == 4
     assert {"volt", "rotate", "pressure", "vibration"} <= {caption.value for caption in app.caption}
 
@@ -44,6 +46,8 @@ def test_waiting_and_ready_vehicles_are_distinguished(monkeypatch):
     assert "Veri bekleniyor (5/24)" in frame.loc[1, "durum"]
     assert frame.loc[2, "durum"] == "🔴 red"
     assert frame.loc[1, "health_score"] != frame.loc[1, "health_score"]  # boş
+    app.session_state["tab"] = "Araç detayı"
+    app.run()
     assert any("Veri bekleniyor (5/24)" in item.value for item in app.info)
     app.selectbox[0].select("2").run()
     assert not any("Veri bekleniyor" in item.value for item in app.info)
@@ -56,6 +60,8 @@ def test_missing_history_count_is_not_shown_as_healthy(monkeypatch):
     app = run_app()
     assert not app.exception
     assert "Veri durumu bilinmiyor" in app.dataframe[0].value.iloc[0]["durum"]
+    app.session_state["tab"] = "Araç detayı"
+    app.run()
     assert any("API sürümünü kontrol edin" in item.value for item in app.warning)
 
 
