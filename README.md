@@ -55,14 +55,14 @@ Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
 - Verileri sıfırlamak için API'yi durdurup `fleetguard.db` dosyasını silin.
 - Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
 - Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
-- Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Model dosyaları GitHub'da değildir: Drive'daki fleetguard klasöründen `model.pkl` ve `features.json` dosyalarını indirip repodaki `models/` klasörüne koyun. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
+- Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
 - Bu üç dosyadan biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).
 - API açılırken hangisinin kullanıldığını terminale yazar.
 - Tahmin için her makinenin son 24 saatlik kesintisiz verisi gerekir. API yeniden başlatıldıktan ya da simülatör yeniden başlatıldıktan sonra her araç yaklaşık 24 simüle saat boyunca "veri bekleniyor" durumunda kalır.
 
 ### Simülatör ve panel
 
-Veri dosyasını `data/raw/PdM_telemetry.csv` konumuna yerleştirin. API çalışırken repo kökünde:
+API çalışırken repo kökünde:
 
 ```powershell
 streamlit run dashboard/app.py
@@ -70,6 +70,16 @@ python simulator/simulator.py --machines 10 --interval 1 --start 2015-06-10
 ```
 
 Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da incelenen 20 numaralı makine için `--start 2015-01-01T06:00:00 --machine-ids 20` ile 4 Ocak 2015 saat 06.00'daki arızadan üç gün öncesinden başlanabilir. Alarm geçişleri modelin sonucuna bağlıdır, garanti edilmez.
+
+### Demo senaryosu
+
+Kurulum bölümündeki veri ve eğitilmiş model dosyalarını yerleştirin. API ve paneli başlatın; ardından ayrı bir terminalde araç 52 için şu komutu çalıştırın:
+
+```powershell
+python simulator/simulator.py --machine-ids 52 --start 2015-12-27T06:00:00 --max-hours 73 --interval 3
+```
+
+İlk 24 kesintisiz saatlik kayıt birikene kadar panelde **veri bekleniyor** gösterilir. Modelin bu senaryoda beklenen sonuçları: 29 Aralık 2015 05:00'te `comp4` için sarı alarm, 06:00'da kırmızı alarmdır. Veri setindeki gerçek `comp4` arızası 30 Aralık 2015 saat 06:00'dadır. API geçici kuralla çalışıyorsa alarm sonuçları farklı olabilir.
 
 ### Testler
 
