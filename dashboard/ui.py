@@ -22,10 +22,10 @@ def vehicle_status(vehicle: dict) -> str:
 
 
 LEVELS = {
-    "red": {"label": "Kritik", "color": "#F87171"},
-    "yellow": {"label": "Uyarı", "color": "#FBBF24"},
-    "green": {"label": "Normal", "color": "#34D399"},
-    "waiting": {"label": "Bekleniyor", "color": "#A8B3C1"},
+    "red": {"label": "Kritik", "color": "#F87171", "badge": "red"},
+    "yellow": {"label": "Uyarı", "color": "#FBBF24", "badge": "orange"},
+    "green": {"label": "Normal", "color": "#34D399", "badge": "green"},
+    "waiting": {"label": "Bekleniyor", "color": "#A8B3C1", "badge": "gray"},
 }
 
 TABS = {
@@ -42,3 +42,9 @@ def format_tl(value) -> str:
 def open_vehicle(machine_id: int) -> None:
     st.session_state.selected_machine = str(machine_id)
     st.session_state.tab = "Araç detayı"
+
+
+def component_label(component: str | None) -> str:
+    if not component or component == "none":
+        return "—"
+    return f"Bileşen {component.removeprefix('comp')}"
