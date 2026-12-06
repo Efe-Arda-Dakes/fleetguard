@@ -43,9 +43,18 @@ def test_waiting_and_ready_vehicles_are_distinguished(monkeypatch):
     app = run_app()
     assert not app.exception
     frame = app.dataframe[0].value.set_index("machine_id")
-    assert "Veri bekleniyor (5/24)" in frame.loc[1, "durum"]
-    assert frame.loc[2, "durum"] == "🔴 red"
-    assert frame.loc[1, "health_score"] != frame.loc[1, "health_score"]  # boş
+    assert "Bekleniyor 5/24" in frame.loc[1, "durum"]
+    assert frame.loc[2, "durum"] == "● Kritik"
+    assert frame.loc[1, "health_score"] == "—"
+    assert frame.loc[2, "failure_prob"] == 70
+    assert app.dataframe[0].value["machine_id"].tolist() == [2, 1]
+    app.session_state["fleet_status_filter"] = "Bekleniyor"
+    app.run()
+    assert app.dataframe[0].value["machine_id"].tolist() == [1]
+    app.session_state["fleet_status_filter"] = "Uyarı"
+    app.run()
+    assert any("Bu durumda araç yok." in item.value for item in app.info)
+    app.session_state["fleet_status_filter"] = "Tümü"
     app.session_state["tab"] = "Araç detayı"
     app.run()
     assert any("Veri bekleniyor (5/24)" in item.value for item in app.info)
@@ -63,6 +72,32 @@ def test_missing_history_count_is_not_shown_as_healthy(monkeypatch):
     app.session_state["tab"] = "Araç detayı"
     app.run()
     assert any("API sürümünü kontrol edin" in item.value for item in app.warning)
+
+
+def test_alarms_show_most_recent_first(monkeypatch):
+    alarms = [
+        {"id": 1, "ts": "2015-12-29T05:00:00", "machine_id": 52, "component": "comp4", "level": "yellow", "failure_prob": .31, "priority_score": 4, "expected_cost": 1200},
+        {"id": 2, "ts": "2015-12-29T06:00:00", "machine_id": 52, "component": "comp4", "level": "red", "failure_prob": .75, "priority_score": 8, "expected_cost": 2400},
+    ]
+    monkeypatch.setattr(api_client, "get_vehicles", lambda *args: ([], None))
+    monkeypatch.setattr(api_client, "get_alarms", lambda *args: (alarms, None))
+    app = run_app()
+    app.session_state["tab"] = "Alarmlar"
+    app.run()
+    assert not app.exception
+    messages = [element.value for element in app.markdown if "Araç 52" in element.value]
+    assert len(messages) == 2
+    assert "Kritik" in messages[0] and "%75" in messages[0]
+    assert "Uyarı" in messages[1] and "%31" in messages[1]
+
+
+def test_no_alarms_shows_empty_state(monkeypatch):
+    monkeypatch.setattr(api_client, "get_vehicles", lambda *args: ([], None))
+    monkeypatch.setattr(api_client, "get_alarms", lambda *args: ([], None))
+    app = run_app()
+    app.session_state["tab"] = "Alarmlar"
+    app.run()
+    assert any("Henüz alarm yok." in item.value for item in app.info)
 
 
 def test_app_imports_without_repo_root_on_python_path(tmp_path):
