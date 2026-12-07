@@ -8,7 +8,7 @@ Her üye projenin çekirdek kodunda bir modülün sahibidir ve kendi modülünü
 | Üye | Sorumlu olduğu modüller | Kod dosyaları |
 |---|---|---|
 | Selim Bakır | Veri analizi, etiketleme, özellik mühendisliği, model eğitimi ve değerlendirme; panelde araç detayı ekranı (sağlık göstergesi, normal aralık bantlı sensör grafikleri) | `notebooks/01_eda.ipynb`, `notebooks/02_model.ipynb`, `common/features.py`, `common/sensor_stats.py`, `dashboard/tab_detail.py`, `tests/test_features.py`, `tests/test_tab_detail.py` |
-| Efe Arda Dakes | FastAPI sunucusu, araç başına veri tamponu, SQLite veri katmanı, model entegrasyonu, repo yönetimi; panelin teması, sekme yapısı ve filo özeti (özet kartları, filo durum çubuğu, dikkat gerektiren araçlar) | `api/main.py`, `api/db.py`, `api/model_service.py`, `tests/test_api.py`, `dashboard/app.py`, `dashboard/ui.py`, `dashboard/tab_fleet.py`, `.streamlit/config.toml` |
+| Efe Arda Dakes | FastAPI sunucusu, araç başına veri tamponu, SQLite veri katmanı, model entegrasyonu, repo yönetimi; panelin teması, sekme yapısı ve filo özeti (özet kartları, filo durum çubuğu, dikkat gerektiren araçlar) | `api/main.py`, `api/db.py`, `api/model_service.py`, `tests/test_api.py`, `dashboard/app.py`, `dashboard/ui.py`, `dashboard/tab_fleet.py`, `.streamlit/config.toml`, `scripts/run_demo.py`, `tests/test_run_demo.py` |
 | Nazlı Hilal Irmak | IoT simülatörü, maliyet odaklı bakım öncelik algoritması, dashboard veri katmanı; panelde bakım öncelik tablosu, durum filtresi ve alarmlar ekranı | `simulator/simulator.py`, `api/priority.py`, `tests/test_priority.py`, `dashboard/api_client.py`, `dashboard/fleet_table.py`, `dashboard/tab_alarms.py`, `tests/test_dashboard.py` |
 
 **Branch'ler:**
@@ -73,10 +73,18 @@ Belirli bir makine için `--machine-ids 20` kullanılabilir. Örneğin EDA'da in
 
 ### Demo senaryosu
 
-Kurulum bölümündeki veri ve eğitilmiş model dosyalarını yerleştirin. API ve paneli başlatın; ardından ayrı bir terminalde araç 52 için şu komutu çalıştırın:
+Kurulum bölümündeki veri ve eğitilmiş model dosyalarını yerleştirin. Açık bir API varsa kapatın, ardından repo kökünde:
 
 ```powershell
-python simulator/simulator.py --machine-ids 52 --start 2015-12-27T06:00:00 --max-hours 73 --interval 3
+python scripts/run_demo.py
+```
+
+Betik `fleetguard.db` dosyasını siler, API'yi ve paneli başlatır, ardından araç 52 için simülatörü çalıştırır. Demo yaklaşık 2 dakika sürer. Hepsini kapatmak için Ctrl+C'ye basın.
+
+Simülatörü elle çalıştırmak isterseniz, API ve panel açıkken ayrı bir terminalde:
+
+```powershell
+python simulator/simulator.py --machine-ids 52 --start 2015-12-28T00:00:00 --max-hours 55 --interval 2
 ```
 
 İlk 24 kesintisiz saatlik kayıt birikene kadar panelde **veri bekleniyor** gösterilir. Modelin bu senaryoda beklenen sonuçları: 29 Aralık 2015 05:00'te `comp4` için sarı alarm, 06:00'da kırmızı alarmdır. Veri setindeki gerçek `comp4` arızası 30 Aralık 2015 saat 06:00'dadır. API geçici kuralla çalışıyorsa alarm sonuçları farklı olabilir.
