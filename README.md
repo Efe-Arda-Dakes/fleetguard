@@ -41,7 +41,9 @@ Veri ve model dosyaları GitHub'a gönderilmez (`.gitignore`).
 
 ## Çalıştırma
 
-Sistemi üç ayrı terminalde, sırasıyla API, panel ve simülatör olarak başlatın. Her terminalde sanal ortam aktif olmalı ve repo kökünde olunmalı.
+Araç 52 demosunu tek komutla başlatmak için `python scripts/run_demo.py` yeterlidir (ayrıntılar: [Demo senaryosu](#demo-senaryosu)).
+
+Sistemi elle çalıştırmak için üç ayrı terminalde, sırasıyla API, panel ve simülatör başlatın. Her terminalde sanal ortam aktif olmalı ve repo kökünde olunmalı.
 
 ### API ve veritabanı
 
