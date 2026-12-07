@@ -7,9 +7,9 @@ Her üye projenin çekirdek kodunda bir modülün sahibidir ve kendi modülünü
 
 | Üye | Sorumlu olduğu modüller | Kod dosyaları |
 |---|---|---|
-| Selim Bakır | Veri analizi, etiketleme, özellik mühendisliği, model eğitimi ve değerlendirme | `notebooks/01_eda.ipynb`, `notebooks/02_model.ipynb`, `common/features.py`, `tests/test_features.py` |
-| Efe Arda Dakes | FastAPI sunucusu, araç başına veri tamponu, SQLite veri katmanı, model entegrasyonu, repo yönetimi | `api/main.py`, `api/db.py`, `api/model_service.py`, `tests/test_api.py` |
-| Nazlı Hilal Irmak | IoT simülatörü, maliyet odaklı bakım öncelik algoritması, dashboard veri katmanı ve arayüzü | `simulator/simulator.py`, `api/priority.py`, `tests/test_priority.py`, `dashboard/api_client.py`, `dashboard/app.py` |
+| Selim Bakır | Veri analizi, etiketleme, özellik mühendisliği, model eğitimi ve değerlendirme; panelde araç detayı ekranı (sağlık göstergesi, normal aralık bantlı sensör grafikleri) | `notebooks/01_eda.ipynb`, `notebooks/02_model.ipynb`, `common/features.py`, `common/sensor_stats.py`, `dashboard/tab_detail.py`, `tests/test_features.py`, `tests/test_tab_detail.py` |
+| Efe Arda Dakes | FastAPI sunucusu, araç başına veri tamponu, SQLite veri katmanı, model entegrasyonu, repo yönetimi; panelin teması, sekme yapısı ve filo özeti (özet kartları, filo durum çubuğu, dikkat gerektiren araçlar) | `api/main.py`, `api/db.py`, `api/model_service.py`, `tests/test_api.py`, `dashboard/app.py`, `dashboard/ui.py`, `dashboard/tab_fleet.py`, `.streamlit/config.toml` |
+| Nazlı Hilal Irmak | IoT simülatörü, maliyet odaklı bakım öncelik algoritması, dashboard veri katmanı; panelde bakım öncelik tablosu, durum filtresi ve alarmlar ekranı | `simulator/simulator.py`, `api/priority.py`, `tests/test_priority.py`, `dashboard/api_client.py`, `dashboard/fleet_table.py`, `dashboard/tab_alarms.py`, `tests/test_dashboard.py` |
 
 **Branch'ler:**
 - Selim: `feature/model`
@@ -56,7 +56,7 @@ Arayüz dokümantasyonu: http://127.0.0.1:8000/docs
 - Eski veritabanları açılışta güncellenir; güncelleme için veritabanını silmek gerekmez.
 - Her makinenin son 24 telemetri kaydı bellekteki bir tamponda tutulur. API yeniden başlatıldığında tampon boşalır, simülatör çalıştıkça yeniden dolar.
 - Tahmin, Selim'in eğittiği XGBoost modeliyle yapılır. Makine bilgileri `data/raw/PdM_machines.csv` dosyasından okunur.
-- Bu üç dosyadan biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).
+- `models/model.pkl`, `models/features.json` ve `data/raw/PdM_machines.csv` dosyalarından biri yoksa API geçici bir kurala döner: Her bileşen için ilişkili sensörün son 3 saatlik ortalamasının normalden sapmasına bakılır (comp1: volt, comp2: rotate, comp3: pressure, comp4: vibration).
 - API açılırken hangisinin kullanıldığını terminale yazar.
 - Tahmin için her makinenin son 24 saatlik kesintisiz verisi gerekir. API yeniden başlatıldıktan ya da simülatör yeniden başlatıldıktan sonra her araç yaklaşık 24 simüle saat boyunca "veri bekleniyor" durumunda kalır.
 
